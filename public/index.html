@@ -1,1 +1,122 @@
 
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>美好生活 · 把日子过成喜欢的样子</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#fdf8f1;color:#3d2f26}
+header{background:#fff8ef;border-bottom:1px solid #f0e2cf;padding:14px 16px}
+.topbar{max-width:1080px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:22px}
+.announce{font-size:13px;color:#8a6d4f}
+main{max-width:1080px;margin:0 auto;padding:16px}
+.hero{background:#fff;border:1px solid #f0e2cf;border-radius:16px;padding:24px;margin-bottom:16px}
+.hero h2{margin:4px 0;font-size:26px}
+.hero p{color:#7a6a58;line-height:1.7}
+.pill{display:inline-block;background:#f3e2c7;border-radius:999px;padding:4px 12px;font-size:12px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.controls input,.controls select{padding:10px;border:1px solid #e0cdb2;border-radius:10px;background:#fff;font-size:14px}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:#b07d4f;color:#fff;font-size:14px}
+button.ghost{background:#fff;color:#3d2f26;border:1px solid #e0cdb2}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.card{background:#fff;border:1px solid #f0e2cf;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card .thumb{height:120px;border-radius:12px;background:linear-gradient(135deg,#f6e3c8,#e8d5c0);display:flex;align-items:center;justify-content:center;font-size:40px;overflow:hidden}
+.card .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.card h3{margin:0;font-size:16px}
+.card p{margin:0;color:#7a6a58;font-size:13px;line-height:1.6;flex:1}
+.price{font-size:18px;font-weight:700}
+.price s{color:#b0a090;font-size:13px;font-weight:400;margin-left:6px}
+.meta{font-size:12px;color:#a08a70}
+.badge{display:inline-block;background:#e8f0e0;color:#5a7a45;border-radius:999px;padding:2px 8px;font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cart{position:fixed;right:16px;bottom:16px;background:#b07d4f;color:#fff;border-radius:999px;padding:14px 18px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+#cartPanel{position:fixed;right:16px;bottom:80px;width:min(360px,calc(100vw - 32px));background:#fff;border:1px solid #f0e2cf;border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.15);display:none;z-index:10}
+#cartPanel ul{padding-left:18px;line-height:1.8}
+footer{max-width:1080px;margin:0 auto;padding:24px 16px;color:#a08a70;font-size:13px;line-height:1.8}
+@media(max-width:480px){.hero h2{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div class="topbar"><h1>美好生活</h1><span class="announce" id="announce"></span></div></header>
+<main>
+  <section class="hero"><span class="pill" id="heroPill"></span><h2 id="heroTitle"></h2><p id="heroSubtitle"></p></section>
+  <div class="controls">
+    <input id="q" placeholder="搜商品，比如：蜡烛、花瓶" oninput="render()">
+    <select id="cat" onchange="render()"><option value="">全部分类</option></select>
+    <select id="sort" onchange="render()"><option value="default">默认排序</option><option value="priceAsc">价格从低到高</option><option value="priceDesc">价格从高到低</option></select>
+  </div>
+  <div id="count" class="meta" style="margin-bottom:12px"></div>
+  <div class="grid" id="grid"></div>
+  <div style="text-align:center;margin:20px 0"><button class="ghost" id="moreBtn" onclick="showMore()">看更多</button></div>
+</main>
+<button class="cart" onclick="toggleCart()">购物车（<span id="cartCount">0</span>）· WhatsApp 下单</button>
+<div id="cartPanel"><h3 style="margin-top:0">购物车</h3><ul id="cartList"></ul><p id="cartTotal"></p><button onclick="checkoutWhatsApp()">结账 · 用 WhatsApp 下单</button> <button class="ghost" onclick="toggleCart()">关闭</button><p class="meta">没有在线支付：点结账会打开 WhatsApp，把清单发给店主确认。</p></div>
+<footer>美好生活 · 每一件都来自真实商家，点开商品可查看商家详情、比价格。<br>WhatsApp 下单：<span id="waDisplay"></span></footer>
+<script>
+let all=[], shown=24, cart=JSON.parse(localStorage.getItem('mh_cart')||'[]');
+let settings={};
+const CAT={decor:'家居装饰',scent:'香氛疗愈',kitchen:'餐厨时光',textile:'柔软织物'};
+async function load(){
+  const r=await fetch('/api/storefront'); const j=await r.json();
+  all=j.data.products; settings=j.data.settings;
+  document.getElementById('announce').textContent=settings.announcement||'';
+  document.getElementById('heroPill').textContent=settings.heroPill||'';
+  document.getElementById('heroTitle').textContent=settings.heroTitle||'美好生活';
+  document.getElementById('heroSubtitle').textContent=settings.heroSubtitle||'';
+  document.getElementById('waDisplay').textContent=settings.whatsappDisplay||'';
+  const cats=[...new Set(all.map(p=>p.category))];
+  document.getElementById('cat').innerHTML='<option value="">全部分类</option>'+cats.map(c=>`<option value="${c}">${CAT[c]||c}</option>`).join('');
+  render(); renderCart();
+}
+function filtered(){
+  const q=document.getElementById('q').value.trim(), cat=document.getElementById('cat').value, sort=document.getElementById('sort').value;
+  let list=all.filter(p=>(!cat||p.category===cat)&&(!q||(p.nameZh+p.nameEn+p.description).includes(q)));
+  if(sort==='priceAsc') list=list.slice().sort((a,b)=>(a.price??9999)-(b.price??9999));
+  if(sort==='priceDesc') list=list.slice().sort((a,b)=>(b.price??0)-(a.price??0));
+  return list;
+}
+function fmt(p){ return p==null?'未定价':'$'+Number(p).toFixed(2); }
+function render(){
+  const list=filtered();
+  document.getElementById('count').textContent=`已上架 ${list.length} 件（店里共 ${all.length} 件，目标 100 件）`;
+  document.getElementById('moreBtn').style.display=list.length>shown?'':'none';
+  document.getElementById('grid').innerHTML=list.slice(0,shown).map(p=>`
+    <div class="card">
+      <div class="thumb">${p.imageUrl?`<img src="${p.imageUrl}" alt="${p.nameZh}" loading="lazy">`:'🏠'}</div>
+      <div class="row">${p.badge?`<span class="badge">${p.badge}</span>`:''}<span class="meta">${p.categoryLabel||''} · ${p.retailer||''}</span></div>
+      <h3>${p.nameZh}</h3><p>${p.description||''}</p>
+      <div class="price">${fmt(p.price)}${p.originalPrice?`<s>$${Number(p.originalPrice).toFixed(2)}</s>`:''}</div>
+      <div class="meta">库存：${p.stock==null?'未设置':p.stock} 件</div>
+      <div class="row"><button onclick="addToCart(${p.id})">加入购物车</button><button class="ghost" onclick="orderOne(${p.id})">WhatsApp 下单</button>${p.merchantUrl?`<a href="${p.merchantUrl}" target="_blank" rel="noopener">查看商家详情</a>`:''}</div>
+    </div>`).join('') || '<p>没有找到相关商品。</p>';
+}
+function showMore(){ shown+=24; render(); }
+function saveCart(){ localStorage.setItem('mh_cart',JSON.stringify(cart)); renderCart(); }
+function addToCart(id){ const it=cart.find(x=>x.id===id); if(it) it.qty++; else cart.push({id,qty:1}); saveCart(); }
+function renderCart(){
+  const items=cart.map(c=>({...all.find(p=>p.id===c.id),qty:c.qty})).filter(x=>x.nameZh);
+  document.getElementById('cartCount').textContent=items.reduce((s,x)=>s+x.qty,0);
+  document.getElementById('cartList').innerHTML=items.map(x=>`<li>${x.nameZh} × ${x.qty} — ${fmt(x.price)} / 小计 $${((x.price||0)*x.qty).toFixed(2)}</li>`).join('')||'<li>购物车是空的。</li>';
+  const total=items.reduce((s,x)=>s+(x.price||0)*x.qty,0);
+  document.getElementById('cartTotal').textContent=`共 ${items.reduce((s,x)=>s+x.qty,0)} 件，小计 $${total.toFixed(2)}`;
+}
+function toggleCart(){ const el=document.getElementById('cartPanel'); el.style.display=el.style.display==='block'?'none':'block'; }
+function waLink(lines){ return `https://wa.me/${settings.whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`; }
+function checkoutWhatsApp(){
+  const items=cart.map(c=>({...all.find(p=>p.id===c.id),qty:c.qty})).filter(x=>x.nameZh);
+  if(!items.length){ alert('购物车是空的，先加一件商品吧。'); return; }
+  const total=items.reduce((s,x)=>s+(x.price||0)*x.qty,0);
+  const lines=['你好，我想在「美好生活」下单：',...items.map(x=>`· ${x.nameZh} ${fmt(x.price)} × ${x.qty} = $${((x.price||0)*x.qty).toFixed(2)}`),`共 ${items.reduce((s,x)=>s+x.qty,0)} 件，小计 $${total.toFixed(2)}`];
+  window.open(waLink(lines),'_blank');
+}
+function orderOne(id){
+  const p=all.find(x=>x.id===id); if(!p) return;
+  window.open(waLink(['你好，我想在「美好生活」下单：',`· ${p.nameZh} ${fmt(p.price)} × 1 = $${(p.price||0).toFixed(2)}`]),'_blank');
+}
+load();
+</script>
+</body>
+</html>
