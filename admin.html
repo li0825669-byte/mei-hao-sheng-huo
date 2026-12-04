@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>美好生活 · 管理后台</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#fdf8f1;color:#3d2f26}
+header{background:#fff8ef;border-bottom:1px solid #f0e2cf;padding:14px 16px}
+.head{max-width:1080px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;min-width:0}
+.head h1{margin:0;font-size:20px;white-space:nowrap}
+.head p{margin:0;font-size:13px;color:#8a6d4f;flex:1;min-width:200px}
+main{max-width:1080px;margin:0 auto;padding:16px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.tabs button{background:#fff;color:#3d2f26;border:1px solid #e0cdb2}
+.tabs button.on{background:#b07d4f;color:#fff}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:#b07d4f;color:#fff;font-size:14px}
+button.ghost{background:#fff;color:#3d2f26;border:1px solid #e0cdb2}
+button.danger{background:#b04f4f}
+input,select,textarea{padding:9px;border:1px solid #e0cdb2;border-radius:10px;background:#fff;font-size:14px;width:100%}
+label{display:block;font-size:13px;color:#7a6a58;margin:10px 0 4px}
+.card{background:#fff;border:1px solid #f0e2cf;border-radius:16px;padding:16px;margin-bottom:16px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.stat b{font-size:24px;display:block}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid #f0e2cf;padding:8px;text-align:left;vertical-align:top}
+tr.test td{background:#fff3f3}
+.small{font-size:12px;color:#a08a70}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row input,.row select{width:auto;flex:1;min-width:120px}
+#login{max-width:360px;margin:80px auto;background:#fff;border:1px solid #f0e2cf;border-radius:16px;padding:24px}
+</style>
+</head>
+<body>
+<div id="login">
+  <h2>美好生活 · 管理后台</h2>
+  <p class="small">请输入后台密码（Render 环境变量 ADMIN_PASSWORD）。第一次用的是部署时设置的密码。</p>
+  <label>后台密码</label><input id="pw" type="password" placeholder="后台密码">
+  <p><button onclick="doLogin()">进入后台</button></p>
+  <p id="loginErr" class="small" style="color:#b04f4f"></p>
+</div>
+<div id="app" style="display:none">
+<header><div class="head"><h1>美好生活 · 管理后台</h1><p>店面与后台共用同一份商品数据，改完刷新店面即一致</p><div class="row"><a href="/" target="_blank"><button class="ghost">← 查看店面</button></a><button class="ghost" onclick="logout()">退出</button></div></div></header>
+<main>
+  <div class="tabs">
+    <button class="on" onclick="showTab('overview',this)">经营概览</button>
+    <button onclick="showTab('products',this)">商品管理</button>
+    <button onclick="showTab('orders',this)">订单管理</button>
+    <button onclick="showTab('import',this)">批量导入价格库存</button>
+    <button onclick="showTab('settings',this)">店铺设置</button>
+  </div>
+
+  <section id="tab-overview"><div class="card"><div class="grid2" id="stats"></div><p class="small">待办：价格未填、库存未填的商品请在“商品管理”里补上；测试商品请先删掉再发给顾客。</p></div>
+  <div class="card"><h3>最近订单</h3><div id="recentOrders"></div></div></section>
+
+  <section id="tab-products" style="display:none">
+    <div class="card"><div class="row"><input id="pq" placeholder="搜商品名" oninput="renderProducts()"><select id="pcat" onchange="renderProducts()"><option value="">全部分类</option><option value="decor">家居装饰</option><option value="scent">香氛疗愈</option><option value="kitchen">餐厨时光</option><option value="textile">柔软织物</option></select><select id="pstatus" onchange="renderProducts()"><option value="">全部状态</option><option value="on_sale">上架中</option><option value="off_shelf">已下架</option><option value="draft">草稿</option></select><button onclick="openEdit(null)">＋ 新增商品</button></div>
+    <p class="small" id="pcount"></p><div style="overflow-x:auto"><table><thead><tr><th>商品</th><th>售价</th><th>原价</th><th>库存</th><th>状态</th><th>操作</th></tr></thead><tbody id="plist"></tbody></table></div></div>
+    <div class="card" id="editCard" style="display:none"><h3 id="editTitle">编辑商品</h3>
+      <label>中文名</label><input id="f_nameZh"><label>英文名</label><input id="f_nameEn">
+      <label>分类</label><select id="f_category"><option value="decor">家居装饰</option><option value="scent">香氛疗愈</option><option value="kitchen">餐厨时光</option><option value="textile">柔软织物</option></select>
+      <label>描述</label><textarea id="f_description"></textarea>
+      <label>品牌</label><input id="f_brand"><label>商家</label><input id="f_retailer"><label>商家链接</label><input id="f_merchantUrl">
+      <div class="row"><div style="flex:1"><label>售价（$）</label><input id="f_price" type="number" step="0.01"></div><div style="flex:1"><label>原价（$）</label><input id="f_originalPrice" type="number" step="0.01"></div><div style="flex:1"><label>库存</label><input id="f_stock" type="number" step="1"></div></div>
+      <label>状态</label><select id="f_status"><option value="on_sale">上架中</option><option value="off_shelf">已下架</option><option value="draft">草稿</option></select>
+      <p><button onclick="saveEdit()">保存</button> <button class="ghost" onclick="document.getElementById('editCard').style.display='none'">取消</button></p>
+    </div>
+  </section>
+
+  <section id="tab-orders" style="display:none"><div class="card"><h3>订单（手动登记）</h3><div id="olist"></div>
+    <p><button onclick="addOrder()">＋ 手动登记一笔订单</button></p><p class="small">顾客用 WhatsApp 下单后，在这里登记：姓名、电话、商品和金额，方便对账。</p></div></section>
+
+  <section id="tab-import" style="display:none"><div class="card"><h3>批量导入价格库存</h3>
+    <p class="small">1. 下载模板（商品 ID、中文名已填好，价格/原价/库存留空待填）→ 2. 填好后上传 CSV → 3. 看预览里的新旧对比 → 4. 确认保存。某一列留空 = 那一项不更新。</p>
+    <p><button class="ghost" onclick="downloadTemplate()">下载导入模板 CSV</button></p>
+    <label>选择 CSV 文件</label><input type="file" id="csvFile" accept=".csv">
+    <p><button onclick="previewCsv()">预览导入</button></p><div id="importPreview"></div></div></section>
+
+  <section id="tab-settings" style="display:none"><div class="card"><h3>店铺设置</h3>
+    <label>店名</label><input id="s_storeName"><label>主标题</label><input id="s_heroTitle"><label>小标签</label><input id="s_heroPill">
+    <label>介绍</label><textarea id="s_heroSubtitle"></textarea><label>顶部公告</label><input id="s_announcement">
+    <label>WhatsApp 号码（国际格式，不带 +，如 19295825556）</label><input id="s_whatsappNumber">
+    <label>WhatsApp 显示号码</label><input id="s_whatsappDisplay">
+    <p><button onclick="saveSettings()">保存设置</button></p><p class="small">保存后店面刷新即生效。</p></div></section>
+</main>
+</div>
+<script>
+let token=localStorage.getItem('mh_admin')||'', products=[], orders=[], settings={}, editingId=null, previewRows=[];
+function api(path,method,body){
+  return fetch(path,{method:method||'GET',headers:{'Content-Type':'application/json','x-admin-token':token},body:body?JSON.stringify(body):undefined}).then(async r=>{const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||('请求失败 '+r.status)); return j;});
+}
+async function doLogin(){
+  const pw=document.getElementById('pw').value;
+  const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
+  const j=await r.json();
+  if(!j.ok){ document.getElementById('loginErr').textContent=j.error||'密码不对'; return; }
+  token=j.token; localStorage.setItem('mh_admin',token); enter();
+}
+function logout(){ localStorage.removeItem('mh_admin'); location.reload(); }
+function enter(){ document.getElementById('login').style.display='none'; document.getElementById('app').style.display='block'; loadAll(); }
+function showTab(name,btn){
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on')); btn.classList.add('on');
+  ['overview','products','orders','import','settings'].forEach(t=>document.getElementById('tab-'+t).style.display=t===name?'block':'none');
+}
+async function loadAll(){
+  const d=await api('/api/admin/dashboard'); const s=d.data;
+  document.getElementById('stats').innerHTML=`
+    <div class="stat">商品总数<b>${s.totalProducts} / 100</b></div>
+    <div class="stat">上架中<b>${s.onSale}</b></div>
+    <div class="stat">未定价<b>${s.noPrice}</b></div>
+    <div class="stat">未填库存<b>${s.noStock}</b></div>
+    <div class="stat">订单<b>${s.totalOrders}</b></div>`;
+  document.getElementById('recentOrders').innerHTML=(s.recentOrders||[]).map(o=>`<p>${o.customerName||'未留名'} · $${Number(o.total||0).toFixed(2)} · ${o.status}</p>`).join('')||'<p class="small">还没有订单。</p>';
+  products=(await api('/api/admin/products')).data.products;
+  orders=await api('/api/admin/orders').then(j=>j.data);
+  settings=await api('/api/admin/settings').then(j=>j.data);
+  renderProducts(); renderOrders(); fillSettings();
+}
+function renderProducts(){
+  const q=(document.getElementById('pq').value||'').trim(), cat=document.getElementById('pcat').value, st=document.getElementById('pstatus').value;
+  const list=products.filter(p=>(!cat||p.category===cat)&&(!st||p.status===st)&&(!q||(p.nameZh+p.nameEn).includes(q)));
+  document.getElementById('pcount').textContent=`共 ${products.length} 件（目标 100 件，上限 500 件）`;
+  document.getElementById('plist').innerHTML=list.map(p=>`<tr class="${p.isTest?'test':''}">
+    <td>${p.nameZh}${p.isTest?' <b style="color:#b04f4f">【测试商品，建议删除】</b>':''}<br><span class="small">${p.categoryLabel||''} · ${p.retailer||''}</span></td>
+    <td>${p.price==null?'未设置':'$'+Number(p.price).toFixed(2)}</td><td>${p.originalPrice==null?'—':'$'+Number(p.originalPrice).toFixed(2)}</td><td>${p.stock==null?'未设置':p.stock}</td>
+    <td>${p.status==='on_sale'?'上架中':p.status==='off_shelf'?'已下架':'草稿'}</td>
+    <td><button class="ghost" onclick="openEdit(${p.id})">编辑</button> <button class="ghost" onclick="toggleStatus(${p.id},'${p.status==='on_sale'?'off_shelf':'on_sale'}')">${p.status==='on_sale'?'下架':'上架'}</button> <button class="danger" onclick="delProduct(${p.id},'${p.nameZh}')">删除</button></td></tr>`).join('');
+}
+function openEdit(id){
+  editingId=id;
+  const p=id?products.find(x=>x.id===id):{nameZh:'',nameEn:'',category:'decor',description:'',brand:'',retailer:'',merchantUrl:'',price:'',originalPrice:'',stock:'',status:'on_sale'};
+  document.getElementById('editTitle').textContent=id?('编辑：'+p.nameZh):'新增商品';
+  ['nameZh','nameEn','category','description','brand','retailer','merchantUrl','price','originalPrice','stock','status'].forEach(k=>{document.getElementById('f_'+k).value=p[k]??'';});
+  document.getElementById('editCard').style.display='block'; window.scrollTo(0,document.getElementById('editCard').offsetTop);
+}
+async function saveEdit(){
+  const body={}; ['nameZh','nameEn','category','description','brand','retailer','merchantUrl','price','originalPrice','stock','status'].forEach(k=>{body[k]=document.getElementById('f_'+k).value;});
+  body.categoryLabel={decor:'家居装饰',scent:'香氛疗愈',kitchen:'餐厨时光',textile:'柔软织物'}[body.category]||'';
+  if(editingId) await api('/api/admin/products/'+editingId,'PUT',body); else await api('/api/admin/products','POST',body);
+  document.getElementById('editCard').style.display='none'; await loadAll();
+}
+async function toggleStatus(id,status){ await api('/api/admin/products/'+id+'/status','PATCH',{status}); await loadAll(); }
+async function delProduct(id,name){ if(!confirm('确定删除「'+name+'」吗？删了就找不回来了。')) return; await api('/api/admin/products/'+id,'DELETE'); await loadAll(); }
+function renderOrders(){
+  document.getElementById('olist').innerHTML=orders.map(o=>`<p>${o.customerName||'未留名'} · ${o.customerPhone||''} · $${Number(o.total||0).toFixed(2)} · ${o.status} <button class="ghost" onclick="cycleOrder(${o.id},'${o.status}')">改状态</button> <button class="danger" onclick="delOrder(${o.id})">删除</button></p>`).join('')||'<p class="small">还没有订单。</p>';
+}
+async function addOrder(){
+  const name=prompt('顾客姓名'); if(name===null) return;
+  const phone=prompt('顾客电话 / WhatsApp'); const total=prompt('订单金额（$）','0');
+  await api('/api/admin/orders','POST',{customerName:name,customerPhone:phone||'',total:0,items:[],note:'手动登记，金额 $'+total});
+  await loadAll();
+}
+async function cycleOrder(id,st){ const next=st==='pending'?'paid':st==='paid'?'shipped':'done'; await api('/api/admin/orders/'+id+'/status','PATCH',{status:next}); await loadAll(); }
+async function delOrder(id){ if(!confirm('确定删除这笔订单吗？')) return; await api('/api/admin/orders/'+id,'DELETE'); await loadAll(); }
+function downloadTemplate(){
+  const head='商品ID,商品名称,价格,原价,库存\n';
+  const csv=head+products.map(p=>[p.id,'"'+p.nameZh+'"',p.price??'',p.originalPrice??'',p.stock??''].join(',')).join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:'text/csv'})); a.download='美好生活-价格库存导入模板.csv'; a.click();
+}
+function parseCsv(text){
+  const lines=text.trim().split(/\r?\n/); const out=[];
+  for(let i=1;i<lines.length;i++){ const c=lines[i].split(','); if(c.length<2) continue; out.push({id:c[0].trim(),name:c[1].replace(/"/g,'').trim(),price:c[2]?c[2].trim():'',originalPrice:c[3]?c[3].trim():'',stock:c[4]?c[4].trim():''}); }
+  return out;
+}
+async function previewCsv(){
+  const f=document.getElementById('csvFile').files[0]; if(!f){ alert('先选一个 CSV 文件。'); return; }
+  const rows=parseCsv(await f.text()); previewRows=rows;
+  const j=await api('/api/admin/import/preview','POST',{rows});
+  document.getElementById('importPreview').innerHTML='<table><thead><tr><th>商品</th><th>旧价 → 新价</th><th>旧库存 → 新库存</th><th>结果</th></tr></thead><tbody>'+
+    j.data.map(r=>`<tr><td>${r.nameZh||r.name}</td><td>${r.oldPrice??'未设置'} → ${r.price||'不更新'}</td><td>${r.oldStock??'未设置'} → ${r.stock||'不更新'}</td><td>${r.matched?'✓ 可导入':'✗ '+r.error}</td></tr>`).join('')+'</tbody></table><p><button onclick="applyCsv()">确认保存</button></p>';
+}
+async function applyCsv(){ const j=await api('/api/admin/import/apply','POST',{rows:previewRows}); alert('导入完成，更新了 '+j.data.applied+' 件商品。'); await loadAll(); }
+function fillSettings(){
+  ['storeName','heroTitle','heroPill','heroSubtitle','announcement','whatsappNumber','whatsappDisplay'].forEach(k=>{document.getElementById('s_'+k).value=settings[k]||'';});
+}
+async function saveSettings(){
+  const body={}; ['storeName','heroTitle','heroPill','heroSubtitle','announcement','whatsappNumber','whatsappDisplay'].forEach(k=>{body[k]=document.getElementById('s_'+k).value;});
+  body.freeShippingNote=settings.freeShippingNote||'';
+  await api('/api/admin/settings','PUT',body); alert('设置已保存，店面刷新即生效。');
+}
+if(token) enter();
+</script>
+</body>
+</html>
