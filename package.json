@@ -1,0 +1,1 @@
+{"dependencies":{"express":"^4.21.2","pg":"^8.13.1"},"description":"美好生活一体店：公开店面 + 管理后台，共用同一份商品数据，WhatsApp 下单，无在线支付。","engines":{"node":">=20"},"main":"server.js","name":"mei-hao-sheng-huo","scripts":{"seed":"node seed.js","start":"node server.js"},"version":"1.0.0"}
